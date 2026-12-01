@@ -9,7 +9,8 @@ GRANT CONNECT ON DATABASE forum_coursework TO forum_admin, forum_writer, forum_r
 CREATE SCHEMA forum AUTHORIZATION forum_owner;
 CREATE SCHEMA audit AUTHORIZATION forum_owner;
 CREATE SCHEMA report AUTHORIZATION forum_owner;
-REVOKE ALL ON SCHEMA public FROM PUBLIC;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO PUBLIC;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA forum, report TO forum_writer, forum_reader;
 GRANT USAGE ON SCHEMA audit TO forum_admin;
