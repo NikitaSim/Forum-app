@@ -5,6 +5,7 @@ CREATE ROLE forum_admin LOGIN PASSWORD 'CHANGE_ME_ADMIN' INHERIT BYPASSRLS;
 CREATE ROLE forum_writer LOGIN PASSWORD 'CHANGE_ME_WRITER' INHERIT;
 CREATE ROLE forum_reader LOGIN PASSWORD 'CHANGE_ME_READER' INHERIT;
 GRANT forum_owner TO forum_admin;
+ALTER DATABASE forum_coursework OWNER TO forum_owner;
 GRANT CONNECT ON DATABASE forum_coursework TO forum_admin, forum_writer, forum_reader;
 CREATE SCHEMA forum AUTHORIZATION forum_owner;
 CREATE SCHEMA audit AUTHORIZATION forum_owner;
