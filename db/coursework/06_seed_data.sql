@@ -104,7 +104,7 @@ CROSS JOIN LATERAL (SELECT ((g-1)/2)+1 AS post_no) p;
 -- По пять голосов на пост, без голосов автора за собственную публикацию.
 INSERT INTO forum.votes(id,user_id,post_id,vote_type,created_at)
 SELECT md5('forum-vote:'||p.post_no||':'||v.voter_no)::UUID,
-       md5('forum-user:'||(ARRAY['admin','moderator_anna','moderator_igor','alex_dev','maria','ivan','olga','sergey','dmitry','elena','petr','kate','anton','nikita','irina','maxim','sofia','andrey','natalia','roman'])[ (((p.post_no*7)%20)+v.voter_no-1)%20+1])::UUID,
+       md5('forum-user:'||(ARRAY['admin','moderator_anna','moderator_igor','alex_dev','maria','ivan','olga','sergey','dmitry','elena','petr','kate','anton','nikita','irina','maxim','sofia','andrey','natalia','roman'])[ (((p.post_no*7)%20)+v.voter_no)%20+1])::UUID,
        md5('forum-post:'||p.post_no)::UUID,
        CASE WHEN (p.post_no+v.voter_no)%5=0 THEN 'DOWN' ELSE 'UP' END,
        CURRENT_TIMESTAMP-make_interval(days=>((p.post_no*v.voter_no)%30))
