@@ -38,6 +38,7 @@ BEGIN
  RETURN affected;
 END; $$;
 GRANT SELECT ON report.forum_activity_daily TO forum_reader,forum_writer;
+GRANT ALL PRIVILEGES ON report.forum_activity_daily TO forum_admin;
 REVOKE ALL ON FUNCTION report.refresh_forum_activity_daily(DATE,DATE) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION report.refresh_forum_activity_daily(DATE,DATE) TO forum_writer,forum_admin;
 RESET ROLE;
