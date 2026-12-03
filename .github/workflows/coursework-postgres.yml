@@ -81,7 +81,7 @@ jobs:
           psql -h localhost -U postgres -d forum_coursework -v ON_ERROR_STOP=1 <<'SQL'
           SET ROLE forum_writer;
           BEGIN;
-          SET LOCAL app.user_id = '$(printf '%s' 'alex_dev' | md5sum | cut -d' ' -f1)';
+          SELECT set_config('app.user_id',md5('forum-user:alex_dev')::UUID::TEXT,true);
           INSERT INTO forum.threads(author_id,title)
           VALUES(md5('forum-user:alex_dev')::UUID,'RLS own-row smoke test');
           ROLLBACK;
@@ -94,7 +94,7 @@ jobs:
           if psql -h localhost -U postgres -d forum_coursework -v ON_ERROR_STOP=1 <<'SQL'
           SET ROLE forum_writer;
           BEGIN;
-          SET LOCAL app.user_id = '00000000-0000-4000-8000-000000000001';
+          SELECT set_config('app.user_id',md5('forum-user:maria')::UUID::TEXT,true);
           INSERT INTO forum.threads(author_id,title)
           VALUES(md5('forum-user:alex_dev')::UUID,'RLS forbidden-row smoke test');
           COMMIT;
