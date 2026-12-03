@@ -1,36 +1,134 @@
+-- Демонстрационные данные форума. Все UUID детерминированы для удобства повторных запросов.
+-- Скрипт рассчитан на чистую БД после выполнения DDL и триггеров.
 SET ROLE forum_owner;
-INSERT INTO forum.users(id,username,email,password_hash,role,created_at) VALUES
-('10000000-0000-4000-8000-000000000001','admin','admin@forum.local','$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy','ADMIN',now()-INTERVAL '90 days'),
-('10000000-0000-4000-8000-000000000002','alice_dev','alice@example.com','$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy','USER',now()-INTERVAL '60 days'),
-('10000000-0000-4000-8000-000000000003','bob_backend','bob@example.com','$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy','MODERATOR',now()-INTERVAL '45 days'),
-('10000000-0000-4000-8000-000000000004','carol_sql','carol@example.com','$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy','USER',now()-INTERVAL '30 days');
+
+INSERT INTO forum.users(id,username,email,password_hash,role,created_at)
+SELECT md5('forum-user:'||p.username)::UUID,
+       p.username,p.username||'@example.test',
+       '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
+       p.role,CURRENT_TIMESTAMP-make_interval(days=>p.age_days)
+FROM (VALUES
+ ('admin','ADMIN',120),('moderator_anna','MODERATOR',110),('moderator_igor','MODERATOR',100),
+ ('alex_dev','USER',95),('maria','USER',90),('ivan','USER',85),('olga','USER',80),
+ ('sergey','USER',75),('dmitry','USER',70),('elena','USER',65),
+ ('petr','USER',60),('kate','USER',55),('anton','USER',50),('nikita','USER',45),
+ ('irina','USER',40),('maxim','USER',35),('sofia','USER',30),('andrey','USER',25),
+ ('natalia','USER',20),('roman','USER',15),('oleg','USER',95),
+ ('newbie','USER',2),('vera','USER',70),('denis','USER',45),('polina','USER',8)
+) AS p(username,role,age_days);
+
 INSERT INTO forum.tags(id,name) VALUES
-('20000000-0000-4000-8000-000000000001','postgresql'),
-('20000000-0000-4000-8000-000000000002','java'),
-('20000000-0000-4000-8000-000000000003','backend'),
-('20000000-0000-4000-8000-000000000004','databases');
-INSERT INTO forum.threads(id,author_id,title,created_at,updated_at) VALUES
-('30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','Оптимизация запросов PostgreSQL',now()-INTERVAL '12 days',now()-INTERVAL '2 days'),
-('30000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003','Архитектура REST API на Spring Boot',now()-INTERVAL '8 days',now()-INTERVAL '1 day'),
-('30000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000004','Нормализация реляционной базы данных',now()-INTERVAL '3 days',now()-INTERVAL '3 days');
-INSERT INTO forum.thread_tags(thread_id,tag_id) VALUES
-('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001'),
-('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000004'),
-('30000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000002'),
-('30000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000003'),
-('30000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000004');
-INSERT INTO forum.posts(id,thread_id,author_id,content,created_at,updated_at) VALUES
-('40000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','Для ускорения выборки сначала стоит проверить план выполнения через EXPLAIN ANALYZE.',now()-INTERVAL '11 days',now()-INTERVAL '11 days'),
-('40000000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000003','Индекс полезен не всегда: учитывайте селективность и стоимость его поддержки.',now()-INTERVAL '10 days',now()-INTERVAL '10 days'),
-('40000000-0000-4000-8000-000000000003','30000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003','Для REST API удобно разделять контроллеры, сервисы и репозитории.',now()-INTERVAL '7 days',now()-INTERVAL '7 days'),
-('40000000-0000-4000-8000-000000000004','30000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000004','Нормализация помогает избежать аномалий обновления и дублирования данных.',now()-INTERVAL '2 days',now()-INTERVAL '2 days');
-INSERT INTO forum.comments(id,post_id,author_id,content,created_at,updated_at) VALUES
-('50000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000003','Согласен, без плана выполнения трудно понять узкое место.',now()-INTERVAL '10 days',now()-INTERVAL '10 days'),
-('50000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000002','Такое разделение упрощает тестирование бизнес-логики.',now()-INTERVAL '6 days',now()-INTERVAL '6 days'),
-('50000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000002','Полезное замечание о связях многие-ко-многим.',now()-INTERVAL '1 day',now()-INTERVAL '1 day');
-INSERT INTO forum.votes(id,user_id,post_id,vote_type,created_at) VALUES
-('60000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000001','UP',now()-INTERVAL '10 days'),
-('60000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000004','40000000-0000-4000-8000-000000000001','UP',now()-INTERVAL '9 days'),
-('60000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000003','UP',now()-INTERVAL '5 days'),
-('60000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000004','40000000-0000-4000-8000-000000000003','DOWN',now()-INTERVAL '4 days');
+(md5('forum-tag:postgresql')::UUID,'postgresql'),
+(md5('forum-tag:java')::UUID,'java'),
+(md5('forum-tag:spring')::UUID,'spring'),
+(md5('forum-tag:backend')::UUID,'backend'),
+(md5('forum-tag:sql')::UUID,'sql'),
+(md5('forum-tag:performance')::UUID,'performance'),
+(md5('forum-tag:security')::UUID,'security'),
+(md5('forum-tag:docker')::UUID,'docker'),
+(md5('forum-tag:testing')::UUID,'testing'),
+(md5('forum-tag:architecture')::UUID,'architecture'),
+(md5('forum-tag:career')::UUID,'career'),
+(md5('forum-tag:devops')::UUID,'devops');
+
+-- 36 тематических тредов за последние 50 дней.
+INSERT INTO forum.threads(id,author_id,title,created_at,updated_at)
+SELECT md5('forum-thread:'||g)::UUID,
+       md5('forum-user:'||(ARRAY['admin','moderator_anna','moderator_igor','alex_dev','maria','ivan','olga','sergey','dmitry','elena','petr','kate','anton','nikita','irina','maxim','sofia','andrey','natalia','roman'])[ ((g-1)%20)+1])::UUID,
+       (ARRAY[
+        'Как ускорить сложный запрос с несколькими JOIN?',
+        'Опыт миграции проекта на PostgreSQL',
+        'Как правильно организовать слои Spring Boot?',
+        'Стоит ли использовать UUID в качестве primary key?',
+        'Разбираемся с индексами B-tree и GIN',
+        'Практика написания интеграционных тестов',
+        'Как настроить Docker Compose для разработки?',
+        'Обсуждение транзакций и уровней изоляции',
+        'Безопасное хранение паролей и JWT',
+        'Как проектировать REST API для большого проекта?',
+        'Оптимизация N+1 запросов в Hibernate',
+        'Первые шаги в backend-разработке'
+       ])[((g-1)%12)+1],
+       CURRENT_TIMESTAMP-make_interval(days=>((g*7)%48),hours=>((g*3)%23)),
+       CURRENT_TIMESTAMP-make_interval(days=>((g*7)%48),hours=>((g*3)%23))+INTERVAL '2 hours'
+FROM generate_series(1,36) AS g;
+
+INSERT INTO forum.thread_tags(thread_id,tag_id)
+SELECT md5('forum-thread:'||g)::UUID,
+       md5('forum-tag:'||(ARRAY['postgresql','java','spring','backend','sql','performance','security','docker','testing','architecture','career','devops'])[ ((g-1)%12)+1])::UUID
+FROM generate_series(1,36) g
+UNION ALL
+SELECT md5('forum-thread:'||g)::UUID,
+       md5('forum-tag:'||(ARRAY['performance','testing','sql','security','architecture','devops','backend','postgresql','career','docker','spring','java'])[ ((g+4-1)%12)+1])::UUID
+FROM generate_series(1,36) g;
+
+-- 150 содержательных ответов в разных тредах.
+INSERT INTO forum.posts(id,thread_id,author_id,content,created_at,updated_at)
+SELECT md5('forum-post:'||g)::UUID,
+       md5('forum-thread:'||(((g-1)%36)+1))::UUID,
+       md5('forum-user:'||(ARRAY['admin','moderator_anna','moderator_igor','alex_dev','maria','ivan','olga','sergey','dmitry','elena','petr','kate','anton','nikita','irina','maxim','sofia','andrey','natalia','roman'])[ ((g*7)%20)+1])::UUID,
+       (ARRAY[
+        'Я бы начал с EXPLAIN (ANALYZE, BUFFERS): сначала нужно понять, где именно тратится время. После этого уже выбирать индекс или переписывать запрос.',
+        'В нашем проекте помог составной индекс по внешнему ключу и дате создания. Важно проверять селективность, иначе планировщик может предпочесть последовательное сканирование.',
+        'Для такого сценария лучше вынести бизнес-логику в сервисный слой, а транзакционную границу держать на публичном методе сервиса.',
+        'UUID удобен для распределённой генерации идентификаторов и не раскрывает последовательность записей. В PostgreSQL стоит учитывать размер индекса и случайность вставок.',
+        'Не стоит добавлять индекс на каждую колонку: он ускоряет чтение, но увеличивает стоимость INSERT, UPDATE и DELETE.',
+        'Для интеграционных тестов я бы использовал Testcontainers, чтобы тесты запускались на настоящем PostgreSQL, а не на H2 с отличающимся SQL.',
+        'В Docker Compose удобно вынести настройки подключения в environment и добавить healthcheck для базы данных.',
+        'При READ COMMITTED каждый оператор видит новый снимок данных. Для более строгих сценариев стоит оценить REPEATABLE READ и SERIALIZABLE.',
+        'Пароли нужно хранить только в виде адаптивного хеша, например BCrypt. Секрет подписи JWT нельзя помещать в репозиторий.',
+        'В REST API полезно возвращать корректные HTTP-коды, единый формат ошибок и валидировать входные DTO на границе приложения.'
+       ])[((g-1)%10)+1],
+       CURRENT_TIMESTAMP-make_interval(days=>((g*11)%34),hours=>((g*5)%24)),
+       CURRENT_TIMESTAMP-make_interval(days=>((g*11)%34),hours=>((g*5)%24))+INTERVAL '30 minutes'
+FROM generate_series(1,150) AS g;
+
+-- 300 комментариев; автор каждого комментария отличается от автора исходного поста.
+INSERT INTO forum.comments(id,post_id,author_id,content,created_at,updated_at)
+SELECT md5('forum-comment:'||g)::UUID,
+       md5('forum-post:'||post_no)::UUID,
+       md5('forum-user:'||(ARRAY['admin','moderator_anna','moderator_igor','alex_dev','maria','ivan','olga','sergey','dmitry','elena','petr','kate','anton','nikita','irina','maxim','sofia','andrey','natalia','roman'])[ ((post_no*7)%20)+1 + CASE WHEN g%2=0 THEN 1 ELSE 5 END - CASE WHEN ((post_no*7)%20)+1 + CASE WHEN g%2=0 THEN 1 ELSE 5 END > 20 THEN 20 ELSE 0 END])::UUID,
+       (ARRAY[
+        'Хорошее замечание, проверю этот вариант на реальном плане выполнения.',
+        'Согласен. Ещё стоит добавить тест на граничные значения и пустой результат.',
+        'У нас была похожая проблема, помогло разделение запроса на две более простые выборки.',
+        'Спасибо за пример! Теперь стало понятнее, почему планировщик выбирает такой индекс.',
+        'Я бы дополнительно проверил поведение при параллельных запросах и откате транзакции.',
+        'Полезно было бы добавить небольшой benchmark и сравнить оба подхода.'
+       ])[((g-1)%6)+1],
+       CURRENT_TIMESTAMP-make_interval(days=>((g*3)%28),hours=>((g*7)%24)),
+       CURRENT_TIMESTAMP-make_interval(days=>((g*3)%28),hours=>((g*7)%24))
+FROM generate_series(1,300) AS g
+CROSS JOIN LATERAL (SELECT ((g-1)/2)+1 AS post_no) p;
+
+-- По пять голосов на пост, без голосов автора за собственную публикацию.
+INSERT INTO forum.votes(id,user_id,post_id,vote_type,created_at)
+SELECT md5('forum-vote:'||p.post_no||':'||v.voter_no)::UUID,
+       md5('forum-user:'||(ARRAY['admin','moderator_anna','moderator_igor','alex_dev','maria','ivan','olga','sergey','dmitry','elena','petr','kate','anton','nikita','irina','maxim','sofia','andrey','natalia','roman'])[ (((p.post_no*7)%20)+v.voter_no-1)%20+1])::UUID,
+       md5('forum-post:'||p.post_no)::UUID,
+       CASE WHEN (p.post_no+v.voter_no)%5=0 THEN 'DOWN' ELSE 'UP' END,
+       CURRENT_TIMESTAMP-make_interval(days=>((p.post_no*v.voter_no)%30))
+FROM generate_series(1,150) AS p(post_no)
+CROSS JOIN generate_series(1,5) AS v(voter_no);
+
+-- 300 попыток входа для 20 активных участников: успешные и неуспешные.
+INSERT INTO forum.user_logins(id,user_id,login_time,is_successful,ip_address,user_agent)
+SELECT md5('forum-login:'||g)::UUID,
+       md5('forum-user:'||(ARRAY['admin','moderator_anna','moderator_igor','alex_dev','maria','ivan','olga','sergey','dmitry','elena','petr','kate','anton','nikita','irina','maxim','sofia','andrey','natalia','roman'])[ ((g-1)%20)+1])::UUID,
+       CURRENT_TIMESTAMP-make_interval(days=>((g*13)%58),hours=>((g*7)%24)),
+       (g%17<>0),
+       ('192.0.2.'||(((g-1)%200)+1))::INET,
+       'ForumApp/1.0 (seed data)'
+FROM generate_series(1,300) AS g;
+
+-- Гарантированная 20-дневная серия успешных входов для olga.
+INSERT INTO forum.user_logins(id,user_id,login_time,is_successful,ip_address,user_agent)
+SELECT md5('forum-login-olga-streak:'||g)::UUID,
+       md5('forum-user:olga')::UUID,
+       (CURRENT_DATE-g)::TIMESTAMPTZ+TIME '08:15:00',
+       TRUE,'198.51.100.27'::INET,'ForumApp/1.0 (seed data)'
+FROM generate_series(0,19) AS g;
+
+-- Пользователи oleg, newbie, vera, denis и polina намеренно не входят в систему;
+-- последние пять аккаунтов также не создают контент. Это позволяет проверить inactive/dormant views.
 RESET ROLE;
