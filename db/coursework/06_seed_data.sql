@@ -113,9 +113,9 @@ CROSS JOIN LATERAL (SELECT ((g-1)/2)+1 AS post_no) seq
 JOIN forum.posts p ON p.id=md5('forum-post:'||seq.post_no)::UUID
 JOIN forum.users post_author ON post_author.id=p.author_id
 JOIN forum.users commenter ON commenter.username=(
- SELECT usernames[((seq.post_no*7)%20)+offset]
+ SELECT usernames[(((seq.post_no*7)%20)+step_no-1)%20+1]
  FROM (SELECT ARRAY['admin','moderator_anna','moderator_igor','alex_dev','maria','ivan','olga','sergey','dmitry','elena','petr','kate','anton','nikita','irina','maxim','sofia','andrey','natalia','roman'] AS usernames,
-              CASE WHEN g%2=0 THEN 2 ELSE 6 END AS offset) choices
+              CASE WHEN g%2=0 THEN 2 ELSE 6 END AS step_no) choices
 );
 
 -- По пять голосов на пост, без голосов автора за собственную публикацию.
@@ -129,7 +129,7 @@ CROSS JOIN generate_series(1,5) AS v(voter_no)
 JOIN forum.posts post ON post.id=md5('forum-post:'||p.post_no)::UUID
 JOIN forum.users author ON author.id=post.author_id
 JOIN forum.users voter ON voter.username=(
- SELECT usernames[((p.post_no*7)%20)+v.voter_no]
+ SELECT usernames[(((p.post_no*7)%20)+v.voter_no)%20+1]
  FROM (SELECT ARRAY['admin','moderator_anna','moderator_igor','alex_dev','maria','ivan','olga','sergey','dmitry','elena','petr','kate','anton','nikita','irina','maxim','sofia','andrey','natalia','roman'] AS usernames) choices
 );
 
