@@ -10,7 +10,7 @@ CREATE TABLE report.forum_activity_daily(
 );
 CREATE OR REPLACE FUNCTION report.refresh_forum_activity_daily(p_from DATE,p_to DATE)
 RETURNS BIGINT LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog, report, forum AS $
+SET search_path = pg_catalog, report, forum AS $$
 DECLARE affected BIGINT;
 BEGIN
  IF p_from IS NULL OR p_to IS NULL OR p_from>p_to THEN
