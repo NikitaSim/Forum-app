@@ -38,6 +38,7 @@ BEGIN
  RETURN affected;
 END; $$;
 GRANT SELECT ON report.forum_activity_daily TO forum_reader,forum_writer;
-GRANT EXECUTE ON FUNCTION report.refresh_forum_activity_daily(DATE,DATE) TO forum_writer;
+REVOKE ALL ON FUNCTION report.refresh_forum_activity_daily(DATE,DATE) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION report.refresh_forum_activity_daily(DATE,DATE) TO forum_writer,forum_admin;
 RESET ROLE;
 -- Пример: SELECT report.refresh_forum_activity_daily(CURRENT_DATE-30,CURRENT_DATE);
