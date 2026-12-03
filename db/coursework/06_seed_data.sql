@@ -87,8 +87,8 @@ WITH post_seed AS (
 )
 INSERT INTO forum.posts(id,thread_id,author_id,content,created_at,updated_at)
 SELECT md5('forum-post:'||s.g)::UUID,t.id,u.id,s.content,
-       t.created_at+make_interval(hours=>((s.g*5)%48)),
-       t.created_at+make_interval(hours=>((s.g*5)%48))+INTERVAL '30 minutes'
+       GREATEST(t.created_at+make_interval(hours=>((s.g*5)%48)),u.created_at+INTERVAL '1 day'),
+       GREATEST(t.created_at+make_interval(hours=>((s.g*5)%48)),u.created_at+INTERVAL '1 day')+INTERVAL '30 minutes'
 FROM post_seed s
 JOIN forum.threads t ON t.id=md5('forum-thread:'||s.thread_no)::UUID
 JOIN forum.users u ON u.username=s.author_name;
@@ -106,8 +106,8 @@ SELECT md5('forum-comment:'||g)::UUID,
         'Я бы дополнительно проверил поведение при параллельных запросах и откате транзакции.',
         'Полезно было бы добавить небольшой benchmark и сравнить оба подхода.'
        ])[((g-1)%6)+1],
-       p.created_at+make_interval(hours=>((g*5)%48)),
-       p.created_at+make_interval(hours=>((g*5)%48))
+       GREATEST(p.created_at+make_interval(hours=>((g*5)%48)),commenter.created_at+INTERVAL '1 minute'),
+       GREATEST(p.created_at+make_interval(hours=>((g*5)%48)),commenter.created_at+INTERVAL '1 minute')
 FROM generate_series(1,300) AS g
 CROSS JOIN LATERAL (SELECT ((g-1)/2)+1 AS post_no) seq
 JOIN forum.posts p ON p.id=md5('forum-post:'||seq.post_no)::UUID
@@ -123,7 +123,7 @@ INSERT INTO forum.votes(id,user_id,post_id,vote_type,created_at)
 SELECT md5('forum-vote:'||p.post_no||':'||v.voter_no)::UUID,
        voter.id,p.id,
        CASE WHEN (p.post_no+v.voter_no)%5=0 THEN 'DOWN' ELSE 'UP' END,
-       p.created_at+make_interval(hours=>((p.post_no*v.voter_no)%48))
+       GREATEST(post.created_at+make_interval(hours=>((p.post_no*v.voter_no)%48)),voter.created_at+INTERVAL '1 minute')
 FROM generate_series(1,150) AS p(post_no)
 CROSS JOIN generate_series(1,5) AS v(voter_no)
 JOIN forum.posts post ON post.id=md5('forum-post:'||p.post_no)::UUID
