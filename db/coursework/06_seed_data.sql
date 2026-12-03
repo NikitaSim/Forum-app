@@ -125,7 +125,7 @@ FROM generate_series(1,300) AS g;
 INSERT INTO forum.user_logins(id,user_id,login_time,is_successful,ip_address,user_agent)
 SELECT md5('forum-login-olga-streak:'||g)::UUID,
        md5('forum-user:olga')::UUID,
-       (CURRENT_DATE-g)::TIMESTAMPTZ+TIME '08:15:00',
+       ((CURRENT_DATE-g)::DATE+TIME '08:15:00')::TIMESTAMPTZ,
        TRUE,'198.51.100.27'::INET,'ForumApp/1.0 (seed data)'
 FROM generate_series(0,19) AS g;
 
