@@ -121,7 +121,7 @@ JOIN forum.users commenter ON commenter.username=(
 -- По пять голосов на пост, без голосов автора за собственную публикацию.
 INSERT INTO forum.votes(id,user_id,post_id,vote_type,created_at)
 SELECT md5('forum-vote:'||p.post_no||':'||v.voter_no)::UUID,
-       voter.id,p.id,
+       voter.id,post.id,
        CASE WHEN (p.post_no+v.voter_no)%5=0 THEN 'DOWN' ELSE 'UP' END,
        GREATEST(post.created_at+make_interval(hours=>((p.post_no*v.voter_no)%48)),voter.created_at+INTERVAL '1 minute')
 FROM generate_series(1,150) AS p(post_no)
