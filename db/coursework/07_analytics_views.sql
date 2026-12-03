@@ -170,4 +170,5 @@ COMMENT ON VIEW forum.login_frequency_by_weekday IS 'Login distribution by weekd
 COMMENT ON VIEW forum.fastest_first_action IS 'Fastest first content action after registration';
 
 GRANT SELECT ON ALL TABLES IN SCHEMA forum TO forum_reader,forum_writer;
+REVOKE ALL ON forum.user_logins FROM forum_reader;
 RESET ROLE;
