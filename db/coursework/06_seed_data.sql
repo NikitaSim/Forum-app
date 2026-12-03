@@ -136,12 +136,14 @@ JOIN forum.users voter ON voter.username=(
 -- 300 попыток входа для 20 активных участников: успешные и неуспешные.
 INSERT INTO forum.user_logins(id,user_id,login_time,is_successful,ip_address,user_agent)
 SELECT md5('forum-login:'||g)::UUID,
-       md5('forum-user:'||(ARRAY['admin','moderator_anna','moderator_igor','alex_dev','maria','ivan','olga','sergey','dmitry','elena','petr','kate','anton','nikita','irina','maxim','sofia','andrey','natalia','roman'])[ ((g-1)%20)+1])::UUID,
-       CURRENT_TIMESTAMP-make_interval(days=>((g*13)%58),hours=>((g*7)%24)),
+       u.id,
+       GREATEST(CURRENT_TIMESTAMP-make_interval(days=>((g*13)%58),hours=>((g*7)%24)),
+                u.created_at+INTERVAL '1 day'),
        (g%17<>0),
        ('192.0.2.'||(((g-1)%200)+1))::INET,
        'ForumApp/1.0 (seed data)'
-FROM generate_series(1,300) AS g;
+FROM generate_series(1,300) AS g
+JOIN forum.users u ON u.username=(ARRAY['admin','moderator_anna','moderator_igor','alex_dev','maria','ivan','olga','sergey','dmitry','elena','petr','kate','anton','nikita','irina','maxim','sofia','andrey','natalia','roman'])[ ((g-1)%20)+1];
 
 -- Гарантированная 20-дневная серия успешных входов для olga.
 INSERT INTO forum.user_logins(id,user_id,login_time,is_successful,ip_address,user_agent)
