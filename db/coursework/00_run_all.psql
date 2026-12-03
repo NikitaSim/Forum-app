@@ -1,0 +1,11 @@
+\\set ON_ERROR_STOP on
+-- Запускать из корня репозитория: psql -U postgres -d postgres -f db/coursework/00_run_all.psql
+\\ir 00_create_database.sql
+\\connect forum_coursework
+\\ir 01_roles_and_schema.sql
+\\ir 02_tables_constraints_indexes.sql
+\\ir 03_functions_views_triggers.sql
+\\ir 04_row_level_security.sql
+\\ir 05_report.sql
+\\ir 06_seed_data.sql
+\\ir 07_analytics_views.sql
