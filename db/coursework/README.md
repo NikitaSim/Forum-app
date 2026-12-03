@@ -1,23 +1,27 @@
 # Курсовая работа: PostgreSQL для Forum App
 
-SQL-часть курсовой вынесена в отдельную базу forum_coursework. Объекты размещаются не в public, а в трёх отдельных схемах: forum (основные данные), audit (журналирование), report (отчёт).
-
-> Важно: это самостоятельная учебная схема PostgreSQL. Java/JPA-модель ветки Lab_3 пока использует Long и исходную схему таблиц. Эти SQL-файлы не являются миграцией действующей схемы приложения. Для переключения самого приложения на UUID потребуется синхронно изменить типы ID в сущностях, DTO, репозиториях, контроллерах и конфигурации подключения.
+SQL-часть курсовой разворачивается в отдельной БД `forum_coursework`. Объекты разделены по схемам:
+- `forum` — нормализованные данные форума и аналитические представления;
+- `audit` — журнал изменений;
+- `report` — денормализованная отчётная витрина.
 
 ## Порядок запуска
 
-Подключитесь суперпользователем PostgreSQL.
+Подключитесь суперпользователем PostgreSQL. Скрипты рассчитаны на первоначальное развёртывание пустой базы, а не на повторный запуск поверх существующих объектов.
 
-1. Выполните 00_create_database.sql в БД postgres.
-2. Подключитесь к forum_coursework.
-3. Выполните по порядку файлы 01-06:
+1. В БД `postgres` выполните `00_create_database.sql`.
+2. Подключитесь к `forum_coursework`.
+3. Выполните в указанном порядке:
 
-- 01_roles_and_schema.sql
-- 02_tables_constraints_indexes.sql
-- 03_functions_views_triggers.sql
-- 04_row_level_security.sql
-- 05_report.sql
-- 06_seed_data.sql
+| Порядок | Файл | Назначение |
+|---:|---|---|
+| 1 | `01_roles_and_schema.sql` | Роли и схемы |
+| 2 | `02_tables_constraints_indexes.sql` | Таблицы, UUID, связи, ограничения и индексы |
+| 3 | `03_functions_views_triggers.sql` | Базовые представления, функции, триггеры и аудит |
+| 4 | `04_row_level_security.sql` | Привилегии и политики RLS |
+| 5 | `05_report.sql` | Денормализованная таблица и функция пересчёта |
+| 6 | `06_seed_data.sql` | Демонстрационные данные |
+| 7 | `07_analytics_views.sql` | Десять аналитических представлений |
 
 Пример:
 
@@ -26,85 +30,153 @@ psql -U postgres -d postgres -f db/coursework/00_create_database.sql
 psql -U postgres -d forum_coursework -f db/coursework/01_roles_and_schema.sql
 ```
 
-Повторите вторую команду для файлов 02-06. Перед запуском замените демонстрационные пароли ролей в 01_roles_and_schema.sql. Скрипты предназначены для первоначального развёртывания, а не для повторного запуска поверх существующей схемы.
+Повторите вторую команду для файлов 02-07. Перед запуском замените демонстрационные пароли ролей в `01_roles_and_schema.sql`. Пароли/хеши тестовых пользователей в seed-скрипте предназначены для демонстрации структуры данных, а не для входа в приложение.
 
-## Реализованные объекты
+## Состав базы данных
 
-- 7 нормализованных таблиц: users, threads, tags, thread_tags, posts, comments, votes.
+- 8 основных таблиц: `users`, `threads`, `tags`, `thread_tags`, `posts`, `comments`, `votes`, `user_logins`.
 - UUID для всех первичных и внешних ключей.
-- PK, FK, UNIQUE, CHECK, NOT NULL и индексы.
-- Представления forum.v_thread_summary и forum.v_post_rating.
-- Функция forum.get_posts_by_period(from, to, thread_id).
-- Триггеры автоматического обновления updated_at.
-- Триггер пользовательской целостности: автор поста не может комментировать собственный пост.
-- Аудит INSERT/UPDATE/DELETE в отдельной схеме audit.
-- Денормализованная таблица report.forum_activity_daily и функция её пересчёта.
-- Роли forum_admin, forum_writer и forum_reader.
-- RLS для ограничения строк, доступных forum_writer.
+- PK, FK, UNIQUE, CHECK, NOT NULL и индексы, включая частичный индекс неуспешных входов.
+- 12 представлений: два операционных и десять аналитических.
+- Функция `forum.get_posts_by_period(from, to, thread_id)`.
+- Триггеры автоматического обновления `updated_at`.
+- Пользовательский триггер: автор поста не может комментировать собственный пост.
+- Аудит INSERT/UPDATE/DELETE для пользователей, контента, голосов и попыток входа.
+- Денормализованная таблица `report.forum_activity_daily` и функция `report.refresh_forum_activity_daily(from,to)`.
+- Роли PostgreSQL: `forum_admin`, `forum_writer`, `forum_reader`.
+- RLS: содержимое видно всем, но writer может создавать/изменять/удалять только собственные записи.
 
-## Сценарии демонстрации на защите
+## Аналитические представления
 
-### 1. Список таблиц и представлений
+| Представление | Назначение и используемые возможности SQL |
+|---|---|
+| `forum.inactive_users` | Пользователи без успешных входов; `NOT EXISTS` |
+| `forum.last_user_logins` | Последний успешный вход; `ROW_NUMBER`, `COUNT OVER` |
+| `forum.staff_last_logins` | Последний вход администраторов и модераторов, число неудачных попыток; скалярные подзапросы |
+| `forum.dormant_users` | Старые аккаунты без контентной активности; `EXISTS`, `NOT EXISTS` |
+| `forum.avg_actions_per_user_30d` | Средняя активность по ролям; CTE, `LEFT JOIN`, `FILTER`, `ROLLUP` |
+| `forum.top5_active_users_7d` | Пять самых активных участников; `GROUP BY`, `FILTER`, `RANK` |
+| `forum.typical_login_time` | Типичный час входа; CTE, `AVG`, `MODE`, `HAVING`, `CASE` |
+| `forum.users_active_3_days_in_row` | Серии активности от трёх дней; CTE, `UNION`, `ROW_NUMBER`, `HAVING` |
+| `forum.login_frequency_by_weekday` | Распределение входов по дням недели; `FILTER`, оконная сумма |
+| `forum.fastest_first_action` | Самый быстрый переход от регистрации к первому действию; подзапрос, `MIN`, `RANK`, `INTERVAL` |
+
+Представления основаны на предметной области лабораторной работы №5, но адаптированы к схеме `forum`, UUID и `TIMESTAMPTZ`.
+
+## Демонстрационные данные
+
+Скрипт `06_seed_data.sql` создаёт набор данных, в котором есть разные сценарии активности:
+- 25 пользователей: администратор, модераторы и обычные участники;
+- 12 тематических тегов;
+- 36 тредов;
+- 150 постов;
+- 300 комментариев;
+- 750 голосов;
+- 320 попыток входа, включая неуспешные;
+- отдельная 20-дневная серия успешных входов для проверки streak-представления.
+
+Пять последних аккаунтов специально оставлены без входов и публикаций, чтобы аналитические представления возвращали не пустой результат и можно было демонстрировать сегментацию неактивных пользователей. Даты формируются относительно текущего времени, поэтому фильтры за последние 7/30 дней остаются актуальными.
+
+## Сценарии для защиты
+
+### 1. Метакоманды psql
 
 ```sql
-SELECT schemaname, tablename FROM pg_tables
-WHERE schemaname IN ('forum','audit','report') ORDER BY schemaname,tablename;
-
-SELECT table_schema,table_name FROM information_schema.views
-WHERE table_schema='forum';
+\\l
+\\dn+
+\\dt forum.*
+\\dv forum.*
+\\df forum.*
+\\du
+\\dp forum.*
 ```
 
-### 2. Функция выборки за период
+### 2. Список объектов через системный каталог
 
 ```sql
-SELECT * FROM forum.get_posts_by_period(now()-interval '30 days',now(),NULL);
+SELECT schemaname,tablename
+FROM pg_tables
+WHERE schemaname IN ('forum','audit','report')
+ORDER BY schemaname,tablename;
+
+SELECT table_schema,table_name
+FROM information_schema.views
+WHERE table_schema IN ('forum','report')
+ORDER BY table_schema,table_name;
 ```
 
-### 3. Проверка пользовательской целостности
+### 3. Аналитические представления
+
+```sql
+SELECT * FROM forum.inactive_users ORDER BY days_since_registration DESC;
+SELECT * FROM forum.last_user_logins ORDER BY last_login_time DESC;
+SELECT * FROM forum.staff_last_logins ORDER BY failed_attempts DESC;
+SELECT * FROM forum.dormant_users ORDER BY days_since_registration DESC;
+SELECT * FROM forum.avg_actions_per_user_30d ORDER BY role;
+SELECT * FROM forum.top5_active_users_7d ORDER BY rank_position;
+SELECT * FROM forum.typical_login_time ORDER BY typical_login_hour;
+SELECT * FROM forum.users_active_3_days_in_row ORDER BY streak_days DESC;
+SELECT * FROM forum.login_frequency_by_weekday ORDER BY weekday_num;
+SELECT * FROM forum.fastest_first_action ORDER BY rank_position;
+```
+
+### 4. Функция выборки за период
+
+```sql
+SELECT *
+FROM forum.get_posts_by_period(
+ CURRENT_TIMESTAMP-INTERVAL '30 days',CURRENT_TIMESTAMP,NULL
+);
+```
+
+### 5. Проверка пользовательской целостности
 
 Запрос должен завершиться ошибкой: автор поста пытается оставить комментарий к собственной публикации.
 
 ```sql
-INSERT INTO forum.comments(post_id,author_id,content) VALUES
-('40000000-0000-4000-8000-000000000001',
- '10000000-0000-4000-8000-000000000002','Сам себе комментарий');
+INSERT INTO forum.comments(post_id,author_id,content)
+VALUES(
+ md5('forum-post:1')::UUID,
+ md5('forum-user:4')::UUID,
+ 'Сам себе комментарий'
+);
 ```
 
-### 4. Работа аудита
+### 6. Проверка аудита
 
 ```sql
-UPDATE forum.posts SET content=content || ' Дополнение.'
-WHERE id='40000000-0000-4000-8000-000000000001';
-SELECT action,table_name,record_id,changed_at FROM audit.change_log
-ORDER BY changed_at DESC;
+UPDATE forum.posts
+SET content=content || ' Дополнение.'
+WHERE id=md5('forum-post:1')::UUID;
+
+SELECT action,table_name,record_id,changed_at
+FROM audit.change_log
+ORDER BY changed_at DESC
+LIMIT 20;
 ```
 
-### 5. Формирование отчёта
+### 7. Формирование отчётной витрины
 
 ```sql
 SELECT report.refresh_forum_activity_daily(CURRENT_DATE-30,CURRENT_DATE);
 SELECT * FROM report.forum_activity_daily ORDER BY activity_date;
 ```
 
-### 6. Проверка RLS
+### 8. Проверка RLS
 
-Подключитесь как forum_writer. В каждой транзакции приложение должно устанавливать контекст проверенного пользователя после валидации JWT:
+Подключитесь как `forum_writer`. Backend должен устанавливать контекст проверенного пользователя внутри транзакции после проверки JWT:
 
 ```sql
 BEGIN;
-SET LOCAL app.user_id='10000000-0000-4000-8000-000000000002';
+SET LOCAL app.user_id='UUID_СУЩЕСТВУЮЩЕГО_ПОЛЬЗОВАТЕЛЯ';
 SELECT id,title,author_id FROM forum.threads;
 ROLLBACK;
 ```
 
-В результате будут доступны только строки этого пользователя. Без app.user_id writer не увидит чужие строки и не сможет вставить запись от чужого имени. Важно: настройка app.user_id должна выполняться доверенным серверным приложением в транзакции, а не приниматься напрямую от клиента.
+Writer может читать общедоступный контент, но изменять и удалять только строки, автором которых является пользователь из `app.user_id`. Без контекста операции записи не пройдут. Нельзя принимать это значение напрямую от клиента: его устанавливает доверенный backend.
 
-### 7. Проверка привилегий
+Для проверки read-only роли выполните SELECT от `forum_reader`, а затем попробуйте INSERT/UPDATE — операции должны быть запрещены привилегиями.
 
-```sql
-\\du
-\\dp forum.*
-\\dp audit.*
-```
+## Важное замечание об интеграции с Java
 
-forum_reader имеет только чтение; forum_writer может изменять данные в пределах RLS; forum_admin предназначена для администрирования и имеет BYPASSRLS.
+Эта папка описывает PostgreSQL-часть курсовой. Для подключения действующего Spring Boot приложения его JPA-сущности, DTO, репозитории, контроллеры и конфигурацию необходимо синхронизировать с UUID и схемой `forum`. Одного изменения SQL недостаточно.
