@@ -1,6 +1,7 @@
 SET ROLE forum_owner;
 
 -- Базовые права. Администратор имеет BYPASSRLS, но не используется приложением.
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA forum,audit TO forum_admin;
 GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA forum TO forum_writer;
 GRANT SELECT ON ALL TABLES IN SCHEMA forum TO forum_reader;
 REVOKE ALL ON forum.user_logins FROM forum_reader;
