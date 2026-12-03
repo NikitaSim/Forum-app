@@ -56,6 +56,15 @@ CREATE TABLE forum.votes (
  CONSTRAINT chk_votes_type CHECK (vote_type IN ('UP','DOWN')),
  CONSTRAINT uq_votes_user_post UNIQUE(user_id, post_id)
 );
+-- Журнал успешных и неуспешных попыток входа для аналитики и аудита безопасности.
+CREATE TABLE forum.user_logins (
+ id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+ user_id UUID NOT NULL REFERENCES forum.users(id) ON DELETE CASCADE,
+ login_time TIMESTAMPTZ NOT NULL DEFAULT now(),
+ is_successful BOOLEAN NOT NULL DEFAULT TRUE,
+ ip_address INET,
+ user_agent VARCHAR(512)
+);
 CREATE TABLE audit.change_log (
  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
  actor_id UUID,
@@ -73,6 +82,9 @@ CREATE INDEX idx_comments_post_created ON forum.comments(post_id, created_at);
 CREATE INDEX idx_comments_author ON forum.comments(author_id);
 CREATE INDEX idx_votes_post ON forum.votes(post_id);
 CREATE INDEX idx_thread_tags_tag ON forum.thread_tags(tag_id);
+CREATE INDEX idx_user_logins_user_time ON forum.user_logins(user_id, login_time DESC);
+CREATE INDEX idx_user_logins_time ON forum.user_logins(login_time DESC);
+CREATE INDEX idx_user_logins_failed ON forum.user_logins(login_time DESC) WHERE NOT is_successful;
 CREATE INDEX idx_audit_log_changed_at ON audit.change_log(changed_at DESC);
 CREATE INDEX idx_audit_log_table_record ON audit.change_log(table_name, record_id);
 RESET ROLE;
