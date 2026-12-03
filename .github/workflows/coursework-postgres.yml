@@ -1,0 +1,107 @@
+name: PostgreSQL coursework validation
+
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "db/coursework/**"
+      - ".github/workflows/coursework-postgres.yml"
+  pull_request:
+    paths:
+      - "db/coursework/**"
+      - ".github/workflows/coursework-postgres.yml"
+
+jobs:
+  postgres:
+    name: Deploy schema, seed data and verify database behavior
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Deploy coursework database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f db/coursework/00_run_all.psql
+
+      - name: Run defense demo queries
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d forum_coursework -v ON_ERROR_STOP=1 -f db/coursework/08_demo_queries.sql
+
+      - name: Assert seed volume and analytical views
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d forum_coursework -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF (SELECT count(*) FROM forum.users) <> 25 THEN RAISE EXCEPTION 'Unexpected users count'; END IF;
+            IF (SELECT count(*) FROM forum.threads) <> 36 THEN RAISE EXCEPTION 'Unexpected threads count'; END IF;
+            IF (SELECT count(*) FROM forum.posts) <> 150 THEN RAISE EXCEPTION 'Unexpected posts count'; END IF;
+            IF (SELECT count(*) FROM forum.comments) <> 300 THEN RAISE EXCEPTION 'Unexpected comments count'; END IF;
+            IF (SELECT count(*) FROM forum.votes) <> 750 THEN RAISE EXCEPTION 'Unexpected votes count'; END IF;
+            IF (SELECT count(*) FROM forum.user_logins) <> 320 THEN RAISE EXCEPTION 'Unexpected login count'; END IF;
+            IF NOT EXISTS (SELECT 1 FROM forum.inactive_users) THEN RAISE EXCEPTION 'inactive_users is empty'; END IF;
+            IF NOT EXISTS (SELECT 1 FROM forum.last_user_logins) THEN RAISE EXCEPTION 'last_user_logins is empty'; END IF;
+            IF NOT EXISTS (SELECT 1 FROM forum.staff_last_logins) THEN RAISE EXCEPTION 'staff_last_logins is empty'; END IF;
+            IF NOT EXISTS (SELECT 1 FROM forum.dormant_users) THEN RAISE EXCEPTION 'dormant_users is empty'; END IF;
+            IF NOT EXISTS (SELECT 1 FROM forum.avg_actions_per_user_30d) THEN RAISE EXCEPTION 'avg_actions_per_user_30d is empty'; END IF;
+            IF NOT EXISTS (SELECT 1 FROM forum.top5_active_users_7d) THEN RAISE EXCEPTION 'top5_active_users_7d is empty'; END IF;
+            IF NOT EXISTS (SELECT 1 FROM forum.typical_login_time) THEN RAISE EXCEPTION 'typical_login_time is empty'; END IF;
+            IF NOT EXISTS (SELECT 1 FROM forum.users_active_3_days_in_row WHERE username='olga') THEN RAISE EXCEPTION 'Expected Olga activity streak'; END IF;
+            IF NOT EXISTS (SELECT 1 FROM forum.login_frequency_by_weekday) THEN RAISE EXCEPTION 'login_frequency_by_weekday is empty'; END IF;
+            IF NOT EXISTS (SELECT 1 FROM forum.fastest_first_action) THEN RAISE EXCEPTION 'fastest_first_action is empty'; END IF;
+          END $$;
+          SQL
+
+      - name: Verify writer can insert own content
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d forum_coursework -v ON_ERROR_STOP=1 <<'SQL'
+          SET ROLE forum_writer;
+          BEGIN;
+          SET LOCAL app.user_id = '$(printf '%s' 'alex_dev' | md5sum | cut -d' ' -f1)';
+          INSERT INTO forum.threads(author_id,title)
+          VALUES(md5('forum-user:alex_dev')::UUID,'RLS own-row smoke test');
+          ROLLBACK;
+          SQL
+
+      - name: Verify RLS rejects writing as another user
+        env:
+          PGPASSWORD: postgres
+        run: |
+          if psql -h localhost -U postgres -d forum_coursework -v ON_ERROR_STOP=1 <<'SQL'
+          SET ROLE forum_writer;
+          BEGIN;
+          SET LOCAL app.user_id = '00000000-0000-4000-8000-000000000001';
+          INSERT INTO forum.threads(author_id,title)
+          VALUES(md5('forum-user:alex_dev')::UUID,'RLS forbidden-row smoke test');
+          COMMIT;
+          SQL
+          then
+            echo "RLS unexpectedly accepted a row for another user"
+            exit 1
+          else
+            echo "RLS correctly rejected a row for another user"
+          fi
