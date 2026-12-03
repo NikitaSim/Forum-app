@@ -55,6 +55,8 @@ CREATE TRIGGER trg_comments_audit AFTER INSERT OR UPDATE OR DELETE ON forum.comm
 FOR EACH ROW EXECUTE FUNCTION audit.log_row_change();
 CREATE TRIGGER trg_votes_audit AFTER INSERT OR UPDATE OR DELETE ON forum.votes
 FOR EACH ROW EXECUTE FUNCTION audit.log_row_change();
+CREATE TRIGGER trg_user_logins_audit AFTER INSERT OR UPDATE OR DELETE ON forum.user_logins
+FOR EACH ROW EXECUTE FUNCTION audit.log_row_change();
 
 CREATE OR REPLACE VIEW forum.v_thread_summary AS
 SELECT t.id, t.title, t.author_id, u.username AS author_name, t.created_at, t.updated_at,
